@@ -1,0 +1,14 @@
+settings.json
+state.json
+local.env
+*.log
+*.err
+*.bak
+models/
+tts-env/
+backup-*/
+__pycache__/
+June.app/
+.DS_Store
+build/
+dist/
