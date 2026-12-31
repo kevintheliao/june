@@ -44,8 +44,13 @@ h2{font-size:clamp(34px,4.6vw,52px);line-height:1.08}
 .stage{padding:8px 0 24px;display:flex;flex-direction:column;align-items:center;gap:34px}
 .popwrap{min-height:110px;width:100%;display:flex;justify-content:center;align-items:flex-end}
 .pop{display:flex;gap:14px;padding:14px;width:min(560px,100%);border-radius:26px;color:#fff;text-align:left;
-  background:radial-gradient(320px at 7% 30%,rgba(255,128,77,.22),rgba(217,77,153,.08),transparent),#17141b;
-  box-shadow:0 30px 60px -20px rgba(30,15,45,.45)}
+  background:radial-gradient(320px at 7% 30%,rgba(255,128,77,.22),rgba(217,77,153,.08),transparent);background-color:#17141b;
+  box-shadow:0 30px 60px -20px rgba(30,15,45,.45);transition:background-color .3s,color .3s}
+.stage.light .pop{background-color:#fff;color:#111;border:1px solid #e8e8e8;box-shadow:0 30px 60px -20px rgba(30,15,45,.22)}
+.stage.light .pop .said{color:rgba(0,0,0,.5)}
+.looks{display:flex;background:#f1f1f1;border-radius:99px;padding:3px}
+.looks button{border:0;background:none;font:500 14px -apple-system,sans-serif;color:#666;padding:6px 16px;border-radius:99px;cursor:pointer}
+.looks button.on{background:#fff;color:#111;box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .pop.talking .orb{animation:talk .55s ease-in-out infinite}
 @keyframes talk{50%{transform:scale(1.16)}}
 .pop .said{font-size:13px;font-weight:500;color:rgba(255,255,255,.55);padding-top:6px;min-height:26px}
@@ -100,6 +105,7 @@ footer{border-top:1px solid #e8e8e8;padding:32px 0 48px;font-size:14px;color:#88
       </div>
     </div>
     <div class="keyrow"><button class="key">⌥ option</button><span>Hold it for another example</span></div>
+    <div class="looks"><button data-look="light">Light</button><button data-look="dark">Dark</button></div>
   </div>
 
   <section id="does">
@@ -160,6 +166,11 @@ async function play() {
 const press = () => { key.classList.add('down'); play() }, lift = () => key.classList.remove('down')
 key.onpointerdown = press; key.onpointerup = key.onpointerleave = lift
 addEventListener('keydown', e => e.key == 'Alt' && !e.repeat && press()); addEventListener('keyup', e => e.key == 'Alt' && lift())
+// starts in whatever mode the visitor's computer uses
+const stage = document.querySelector('.stage'), mq = matchMedia('(prefers-color-scheme: dark)')
+const look = dark => { stage.classList.toggle('light', !dark); document.querySelectorAll('.looks button').forEach(b => b.classList.toggle('on', (b.dataset.look == 'dark') == dark)) }
+look(mq.matches); mq.onchange = e => look(e.matches)
+document.querySelectorAll('.looks button').forEach(b => b.onclick = () => look(b.dataset.look == 'dark'))
 play()
 </script>
 </body>

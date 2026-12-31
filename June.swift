@@ -115,6 +115,9 @@ struct Orb: View {
 
 struct Bar: View {
     @ObservedObject var m: Model
+    @Environment(\.colorScheme) var scheme
+    var ink: Color { scheme == .dark ? .white : .black }
+    var paper: Color { scheme == .dark ? .black : .white }
     @FocusState private var typingFocus: Bool
     var status: String {
         switch m.phase {
@@ -136,16 +139,16 @@ struct Bar: View {
             VStack(alignment: .leading, spacing: 6) {
                 if m.phase == .typing {
                     TextField("Type to June, Return to send", text: $m.draft)
-                        .textFieldStyle(.plain).font(.system(size: 16)).foregroundStyle(.white)
+                        .textFieldStyle(.plain).font(.system(size: 16)).foregroundStyle(.black)
                         .focused($typingFocus)
                         .onSubmit { m.send() }
                         .onExitCommand { m.cancel() }
                         .onAppear { DispatchQueue.main.async { typingFocus = true } }
                 } else {
-                Text(status).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+                Text(status).font(.system(size: 13, weight: .medium)).foregroundStyle(.black.opacity(0.5))
                     .lineLimit(3).truncationMode(.head)
                 if !m.text.isEmpty {
-                    Text(m.text).font(.system(size: 16)).foregroundStyle(.white)
+                    Text(m.text).font(.system(size: 16)).foregroundStyle(.black)
                         .fixedSize(horizontal: false, vertical: true)
                         .animation(.easeOut(duration: 0.12), value: m.text)
                 }
@@ -157,13 +160,15 @@ struct Bar: View {
         .padding(14)
         .frame(width: width)
         .background(ZStack {
-            RoundedRectangle(cornerRadius: 26).fill(.black.opacity(0.62))
+            RoundedRectangle(cornerRadius: 26).fill(.white.opacity(0.96))
             RoundedRectangle(cornerRadius: 26).fill(RadialGradient(
                 colors: [Color(red: 1, green: 0.5, blue: 0.3).opacity(0.18),
                          Color(red: 0.85, green: 0.3, blue: 0.6).opacity(0.08), .clear],
                 center: UnitPoint(x: 0.07, y: 0.3), startRadius: 0, endRadius: 320))
         })
-        .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.12)))
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(.black.opacity(0.08)))
+        .environment(\.colorScheme, .light)  // dark cursor and placeholder even in dark mode
+        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
         .opacity(m.phase == .idle ? 0 : 1)
         .animation(.easeOut(duration: 0.15), value: m.phase)
     }
@@ -171,18 +176,21 @@ struct Bar: View {
 
 struct Corner: View {  // bottom-left: what's running while the main bar is away
     @ObservedObject var m: Model
+    @Environment(\.colorScheme) var scheme
+    var ink: Color { scheme == .dark ? .white : .black }
+    var paper: Color { scheme == .dark ? .black : .white }
     var body: some View {
         HStack(alignment: .bottom, spacing: 10) {
             Orb(m: m, busy: true).scaleEffect(0.75).frame(width: 40, height: 40)
             if m.hovering {  // to the right of the orb: only what June is doing
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(m.tasks) { j in
-                        Text(j.step + "\u{2026}").font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                        Text(j.step + "\u{2026}").font(.system(size: 13, weight: .medium)).foregroundStyle(.black)
                             .lineLimit(1)
                     }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 11)
-                .background(RoundedRectangle(cornerRadius: 16).fill(.black.opacity(0.55)))
+                .background(RoundedRectangle(cornerRadius: 16).fill(.white.opacity(0.96)))
             }
         }
         .padding(12)
@@ -231,6 +239,7 @@ struct Prefs: Codable, Equatable {
     var talk = Shortcut(code: -1, mods: 0x20, label: "Left Option")
     var type = Shortcut(code: Int(kVK_Space), mods: optionKey, label: "Option + Space")
     var setup_done = false
+    var theme = "auto"
     var morning = true, checks = false, greet = true, sounds = true, screenshot = true, double_tap = true
 }
 
@@ -345,6 +354,12 @@ struct SettingsView: View {
                 TextField("Gmail to check", text: $store.p.email_accounts, prompt: Text("you@gmail.com, work@..."))
                 TextField("Gmail to never open", text: $store.p.never_accounts)
                 TextField("Also in my briefing", text: $store.p.briefing_extra, axis: .vertical)
+            }
+            Section("Look") {
+                Picker("Pop-up box", selection: $store.p.theme) {
+                    Text("Match my Mac").tag("auto"); Text("Light").tag("light"); Text("Dark").tag("dark")
+                }
+                .pickerStyle(.segmented)
             }
             Section("Voice") {
                 Picker("Voice", selection: $store.p.voice) {
@@ -499,6 +514,7 @@ final class App: NSObject, NSApplicationDelegate {
     var hideWork: DispatchWorkItem?
     var bag: AnyCancellable?
     var keyBag: AnyCancellable?
+    var themeBag: AnyCancellable?
     var hotKeys: [EventHotKeyRef] = []
     var turn = 0
     var connected = false
@@ -527,6 +543,12 @@ final class App: NSObject, NSApplicationDelegate {
         panel.contentView = host
         panel.orderFrontRegardless()
         bag = m.$phase.sink { [weak self] in self?.panel.ignoresMouseEvents = $0 != .answer && $0 != .typing }
+        // nil follows the Mac's light or dark mode
+        themeBag = Store.shared.$p.map(\.theme).removeDuplicates().sink { [weak self] theme in
+            let look = theme == "auto" ? nil : NSAppearance(named: theme == "light" ? .aqua : .darkAqua)
+            self?.panel.appearance = look
+            DispatchQueue.main.async { self?.corner?.appearance = look }
+        }
         m.send = { [weak self] in self?.sendDraft() }
         m.cancel = { [weak self] in self?.dismiss() }
 
@@ -539,6 +561,7 @@ final class App: NSObject, NSApplicationDelegate {
         corner = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 360, height: 420),
                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         configure(corner)
+        corner.appearance = panel.appearance
         corner.ignoresMouseEvents = true  // never blocks clicks; hover is read from the mouse position
         corner.contentView = NSHostingView(rootView: Corner(m: m))
         placeCorner()
