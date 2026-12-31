@@ -1,53 +1,80 @@
-# June
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="June logo">
+</p>
 
-A voice assistant for your Mac. Hold Option, talk, and it answers out loud. It can see your screen, point at things, and use Chrome.
+<h1 align="center">June</h1>
 
-Speech recognition (whisper.cpp) and the voice (Kokoro) run on your Mac. The thinking is done by Claude through Claude Code.
+<p align="center"><b>Hold a key, say what you need, and June answers out loud.</b></p>
 
-## Sign-in
+<p align="center">
+  <a href="https://github.com/kevintheliao/june/releases/latest"><b>⬇️ Download June for Mac</b></a>
+</p>
 
-June runs the unmodified Claude Code CLI. By default it uses your own Claude Code sign-in. You can instead paste an Anthropic API key in Settings; it is stored in your macOS Keychain. June never reads or handles your claude.ai login. June is not affiliated with or endorsed by Anthropic.
+---
 
-## Download
+Hi! 👋 June is a little voice assistant that lives in your menu bar. Think ChatGPT Skydive, but powered by Claude and open for you to poke around in. (June is its own project, not affiliated with OpenAI or Anthropic.)
 
-Get `June.dmg` from Releases and drag June into Applications. You need Claude Code installed and your own Anthropic API key (billed by use). The first launch downloads about 300 MB of speech models.
+## ✨ What June can do
 
-The build is not notarized yet, so the first time, open System Settings, Privacy & Security, and click Open Anyway.
+- 🎙️ **Listen** when you hold the Option key
+- 🗣️ **Talk back** in a natural voice
+- 👀 **See your screen** and point at things
+- 🌐 **Use Chrome** to look things up or get tasks done
+- ☀️ **Brief you** on your day
 
-## Requirements
+Your speech is turned into text, and June's voice is made, right on your Mac. Claude does the thinking.
 
-- Apple Silicon Mac, macOS 14 or later
-- [Claude Code](https://claude.com/claude-code), signed in (usage counts against your plan)
-- [Homebrew](https://brew.sh) and Xcode command line tools
-- For web and email tasks, the Claude in Chrome extension
+## 🧰 What you need
 
-## Install
+- An Apple Silicon Mac with macOS 14 or newer
+- [Claude Code](https://claude.com/claude-code)
+- Your own [Anthropic API key](https://console.anthropic.com/settings/keys) (you pay for what you use)
+- The Claude in Chrome extension, if you want June to browse for you
+
+## 🚀 Getting started
+
+1. Download `June.dmg` from [Releases](https://github.com/kevintheliao/june/releases/latest).
+2. Drag June into Applications and open it.
+3. macOS will stop you the first time, because June isn't notarized by Apple. Go to **System Settings → Privacy & Security** and click **Open Anyway**. You only do this once.
+4. Follow the short setup window: microphone, screen access and your API key.
+
+The first launch downloads about 300 MB of speech models, so give it a minute. ☕
+
+> This is an early release. A full conversation in the downloaded app hasn't been tested yet, so if something breaks, please [open an issue](https://github.com/kevintheliao/june/issues).
+
+## 💬 Talking to June
+
+| Do this | To |
+|---|---|
+| Hold **left Option** | talk |
+| Double tap **left Option** | cancel |
+| Tap **Option + Space** | type instead |
+| Say "new topic" | start fresh |
+| Say "open settings" | change voice, model, talk key and more |
+
+## 🛠️ Build it yourself
+
+You'll need [Homebrew](https://brew.sh), the Xcode command line tools, and Claude Code signed in (this uses your plan's usage).
 
     git clone https://github.com/kevintheliao/june ~/June && cd ~/June && ./setup.sh
 
-Keep the folder where you cloned it. The app runs from those files.
+Keep that folder where it is, since the app runs from it.
 
-## First launch
+## 🔒 Please read this
 
-June asks for microphone and screen access, then says hello using your Mac account name.
+June runs Claude Code with `--permission-mode auto`. That means it can read files, run commands and use your signed-in browser with few or no prompts. It can also mishear you. Your requests and screenshots are sent to Anthropic, and transcripts are saved in `june.log`.
 
-## Use
+The daytime email and calendar check is off unless you turn it on.
 
-- Hold left Option to talk. Double tap it to cancel. Option+Space, tapped, lets you type.
-- Say "new topic" to start a fresh chat, or "open settings".
-- Click the menu bar icon to set your name, voice, model, talk key, Gmail accounts and more.
+## 👋 Uninstall
 
-## Read this before installing
+Turn June off under **System Settings → General → Login Items**, quit it, and move it to the Trash. Its data is in `~/Library/Application Support/June`.
 
-June runs Claude Code with `--permission-mode auto`, so it can read files, run commands and use your signed-in browser with few or no prompts. Speech recognition can mishear. Screenshots and your requests are sent to Anthropic. Transcripts are saved in `june.log` in the app folder.
-
-The daytime email and calendar check is off by default.
-
-## Uninstall
+If you built it yourself:
 
     for s in server app check remote; do launchctl bootout gui/$UID/local.june.$s; rm -f ~/Library/LaunchAgents/local.june.$s.plist; done
     rm -rf ~/Applications/June.app
 
-## Third-party software
+## 🙏 Built with
 
-June.dmg bundles Python, whisper.cpp (MIT), kokoro-onnx (MIT), ONNX Runtime (MIT), NumPy (BSD), PortAudio (MIT) and eSpeak NG (GPL v3, source: https://github.com/espeak-ng/espeak-ng). Each keeps its own license.
+Python, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT), kokoro-onnx (MIT), ONNX Runtime (MIT), NumPy (BSD), PortAudio (MIT) and [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL v3). Each keeps its own license. June's own code is [MIT](LICENSE).
