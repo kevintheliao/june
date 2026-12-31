@@ -80,8 +80,9 @@ struct Bloom: Shape {  // circle that sprouts petals: the thinking animation
 struct Orb: View {
     @ObservedObject var m: Model
     var busy = false  // corner indicator: spin and breathe
+    var paused = false
     var body: some View {
-        TimelineView(.animation) { tl in
+        TimelineView(.animation(paused: paused)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             let talking = m.speaking && !busy
             let working = busy || m.phase == .thinking
@@ -126,16 +127,10 @@ struct Bar: View {
         default: return m.heard
         }
     }
-    var width: CGFloat {  // hug short lines, wrap long ones at 560
-        if m.phase == .typing { return 420 }
-        func w(_ s: String, _ size: CGFloat) -> CGFloat {
-            (s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .medium)]).width
-        }
-        return min(560, max(190, max(w(status, 13), w(m.text, 16)) + 100))
-    }
+    var width: CGFloat { 440 }  // fixed: only the height grows
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            Orb(m: m)
+            Orb(m: m, paused: m.phase == .idle)
             VStack(alignment: .leading, spacing: 6) {
                 if m.phase == .typing {
                     TextField("Type to June, Return to send", text: $m.draft)
@@ -150,7 +145,6 @@ struct Bar: View {
                 if !m.text.isEmpty {
                     Text(m.text).font(.system(size: 16)).foregroundStyle(.black)
                         .fixedSize(horizontal: false, vertical: true)
-                        .animation(.easeOut(duration: 0.12), value: m.text)
                 }
                 }
             }
@@ -169,8 +163,10 @@ struct Bar: View {
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(.black.opacity(0.08)))
         .environment(\.colorScheme, .light)  // dark cursor and placeholder even in dark mode
         .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+        .compositingGroup()
         .opacity(m.phase == .idle ? 0 : 1)
-        .animation(.easeOut(duration: 0.15), value: m.phase)
+        .offset(y: m.phase == .idle ? 10 : 0)
+        .animation(.easeInOut(duration: 0.22), value: m.phase == .idle)
     }
 }
 
@@ -181,7 +177,7 @@ struct Corner: View {  // bottom-left: what's running while the main bar is away
     var paper: Color { scheme == .dark ? .black : .white }
     var body: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            Orb(m: m, busy: true).scaleEffect(0.75).frame(width: 40, height: 40)
+            Orb(m: m, busy: true, paused: !(m.phase == .idle && m.long)).scaleEffect(0.75).frame(width: 40, height: 40)
             if m.hovering {  // to the right of the orb: only what June is doing
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(m.tasks) { j in
