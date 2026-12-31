@@ -215,11 +215,21 @@ struct Marks: View {
 
 // MARK: settings (saved to settings.json, which server.py reads too)
 
+// code -1 means modifier keys alone (mods = left/right device bits); otherwise a normal key plus Carbon modifiers.
+struct Shortcut: Codable, Equatable { var code: Int; var mods: Int; var label: String }
+
+let deviceBits: [(Int, String)] = [(0x1, "Left Control"), (0x2000, "Right Control"), (0x20, "Left Option"), (0x40, "Right Option"),
+                                   (0x2, "Left Shift"), (0x4, "Right Shift"), (0x8, "Left Command"), (0x10, "Right Command"),
+                                   (0x800000, "Fn")]
+let deviceMask = deviceBits.reduce(0) { $0 | $1.0 }
+
 struct Prefs: Codable, Equatable {
-    var voice = "af_heart", model = "sonnet", effort = "low", talk_key = "left"
+    var voice = "af_heart", model = "sonnet", effort = "low"
     var name = NSFullUserName().components(separatedBy: " ").first ?? "", memory_dir = "", email_accounts = "", never_accounts = "", briefing_extra = ""
     var speed = 1.2, volume = 1.0, hold = 0.4, linger = 5.0
     var idle_minutes = 15
+    var talk = Shortcut(code: -1, mods: 0x20, label: "Left Option")
+    var type = Shortcut(code: Int(kVK_Space), mods: optionKey, label: "Option + Space")
     var setup_done = false
     var morning = true, checks = false, greet = true, sounds = true, screenshot = true, double_tap = true
 }
@@ -251,6 +261,64 @@ func saveAPIKey(_ key: String) {
         : "add-generic-password -U -s June -a anthropic -w \(clean)\n"
     pipe.fileHandleForWriting.write(Data(cmd.utf8))
     try? pipe.fileHandleForWriting.close()
+}
+
+final class Recorder: ObservableObject {
+    static let shared = Recorder()
+    @Published var active: String?   // which shortcut is being recorded
+    private var monitor: Any?
+    private var held = 0
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil; active = nil; held = 0
+    }
+
+    func start(_ name: String, modifiersAlone: Bool, done: @escaping (Shortcut) -> Void) {
+        stop()
+        active = name
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] e in
+            guard let self else { return e }
+            let flags = e.modifierFlags
+            if e.type == .flagsChanged {
+                let now = Int(flags.rawValue) & deviceMask
+                if now & self.held == self.held && now != 0 { self.held = now }  // still adding keys
+                else if self.held != 0 && modifiersAlone {  // first release: that was the shortcut
+                    let label = deviceBits.filter { self.held & $0.0 != 0 }.map { $0.1 }.joined(separator: " + ")
+                    done(Shortcut(code: -1, mods: self.held, label: label)); self.stop()
+                } else if now == 0 { self.held = 0 }
+                return nil
+            }
+            if Int(e.keyCode) == kVK_Escape { self.stop(); return nil }
+            var mods = 0, names: [String] = []
+            for (flag, carbon, word) in [(NSEvent.ModifierFlags.control, controlKey, "Control"), (.option, optionKey, "Option"),
+                                         (.shift, shiftKey, "Shift"), (.command, cmdKey, "Command")] where flags.contains(flag) {
+                mods |= carbon; names.append(word)
+            }
+            let scalar = e.charactersIgnoringModifiers?.unicodeScalars.first?.value ?? 0
+            let fkey = scalar >= 0xF704 && scalar <= 0xF717  // F1...F20
+            if mods & (controlKey | optionKey | cmdKey) == 0 && !fkey { NSSound.beep(); return nil }  // would eat normal typing
+            let key = fkey ? "F\(scalar - 0xF703)" : Int(e.keyCode) == kVK_Space ? "Space"
+                : (e.charactersIgnoringModifiers ?? "?").uppercased()
+            done(Shortcut(code: Int(e.keyCode), mods: mods, label: (names + [key]).joined(separator: " + ")))
+            self.stop()
+            return nil
+        }
+    }
+}
+
+struct ShortcutRow: View {
+    let title: String
+    let modifiersAlone: Bool
+    @Binding var value: Shortcut
+    @ObservedObject var rec = Recorder.shared
+    var body: some View {
+        LabeledContent(title) {
+            Button(rec.active == title ? "Press keys (Esc to cancel)" : value.label) {
+                rec.start(title, modifiersAlone: modifiersAlone) { value = $0 }
+            }
+        }
+    }
 }
 
 struct SettingsView: View {
@@ -305,9 +373,8 @@ struct SettingsView: View {
                 }
             }
             Section("Controls") {
-                Picker("Hold to talk", selection: $store.p.talk_key) {
-                    Text("Left Option").tag("left"); Text("Right Option").tag("right")
-                }
+                ShortcutRow(title: "Hold to talk", modifiersAlone: true, value: $store.p.talk)
+                ShortcutRow(title: "Tap to type", modifiersAlone: false, value: $store.p.type)
                 Slider(value: $store.p.hold, in: 0.15...1) { Text(String(format: "Hold delay %.2fs", store.p.hold)) }
                 Toggle("Double tap the talk key to cancel", isOn: $store.p.double_tap)
                 Toggle("Let June see my screen", isOn: $store.p.screenshot)
@@ -431,6 +498,8 @@ final class App: NSObject, NSApplicationDelegate {
     var started = Date()
     var hideWork: DispatchWorkItem?
     var bag: AnyCancellable?
+    var keyBag: AnyCancellable?
+    var hotKeys: [EventHotKeyRef] = []
     var turn = 0
     var connected = false
     var screenIndex = 0
@@ -533,6 +602,9 @@ final class App: NSObject, NSApplicationDelegate {
             w.isReleasedWhenClosed = false
             w.center()
             settingsWin = w
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { _ in
+                Recorder.shared.stop()
+            }
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWin?.makeKeyAndOrderFront(nil)
@@ -698,21 +770,31 @@ final class App: NSObject, NSApplicationDelegate {
             GetEventKind(event) == UInt32(kEventHotKeyPressed) ? me.down() : me.up()
             return noErr
         }, 2, &types, Unmanaged.passUnretained(self).toOpaque(), nil)
-        var ref: EventHotKeyRef?
-        RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey), EventHotKeyID(signature: 0x46524459, id: 1),
-                            GetApplicationEventTarget(), 0, &ref)
+        // re-register whenever a shortcut changes, and let go of them while a new one is being recorded
+        keyBag = Store.shared.$p.map { [$0.talk, $0.type] }.removeDuplicates()
+            .combineLatest(Recorder.shared.$active.map { $0 != nil }.removeDuplicates())
+            .sink { [weak self] keys, recording in
+                guard let self else { return }
+                self.hotKeys.forEach { UnregisterEventHotKey($0) }
+                self.hotKeys = []
+                if recording { return }
+                for (i, k) in keys.enumerated() where k.code >= 0 {
+                    var ref: EventHotKeyRef?
+                    RegisterEventHotKey(UInt32(k.code), UInt32(k.mods), EventHotKeyID(signature: 0x46524459, id: UInt32(i + 1)),
+                                        GetApplicationEventTarget(), 0, &ref)
+                    if let ref { self.hotKeys.append(ref) }
+                }
+            }
     }
 
     // one-finger talk: hold the key right of the space bar, or the left arrow. It only counts after 0.4s, so moving the cursor still works.
     func watchTalkKey() {
         Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] _ in
             guard let self else { return }
-            let mods = CGEventSource.flagsState(.combinedSessionState)
-                .intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift])
-            // modifier flags need no permission (reading key codes does). 0x20 left, 0x40 right Option, on its own
-            let bit: UInt64 = self.prefs.talk_key == "right" ? 0x40 : 0x20
-            let option = CGEventSource.flagsState(.combinedSessionState).rawValue & bit != 0 && mods == .maskAlternate
-            let held = option
+            // modifier flags need no permission (reading key codes does)
+            let talk = self.prefs.talk
+            let held = talk.code < 0 && Recorder.shared.active == nil
+                && Int(CGEventSource.flagsState(.combinedSessionState).rawValue) & deviceMask == talk.mods
             if !held {
                 // two quick taps of left Option: stop whatever June is doing
                 if let since = self.keySince, !self.keyTalking, self.prefs.double_tap, Date().timeIntervalSince(since) < 0.3 {

@@ -44,13 +44,15 @@ The first launch downloads about 300 MB of speech models, so give it a minute. �
 
 ## 💬 Talking to June
 
+Those are the defaults. You can record any talk key or typing shortcut you like in Settings.
+
 | Do this | To |
 |---|---|
 | Hold **left Option** | talk |
 | Double tap **left Option** | cancel |
 | Tap **Option + Space** | type instead |
 | Say "new topic" | start fresh |
-| Say "open settings" | change voice, model, talk key and more |
+| Say "open settings" | change voice, model, shortcuts and more |
 
 ## 🛠️ Build it yourself
 
