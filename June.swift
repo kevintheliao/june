@@ -141,7 +141,7 @@ struct Bar: View {
         default: return m.heard
         }
     }
-    var shown: String { m.full.hasPrefix(m.text) ? m.full : m.text }
+    var shown: String { m.text }  // only what has been said, so the box grows as June speaks
     var width: CGFloat {  // hug the words, in 40pt steps so live speech doesn't make it jitter
         if m.phase == .typing { return 420 }
         func w(_ s: String, _ size: CGFloat) -> CGFloat {
