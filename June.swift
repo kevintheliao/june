@@ -48,6 +48,7 @@ final class Model: ObservableObject {
     @Published var phase = Phase.idle
     @Published var heard = ""
     @Published var text = ""      // words revealed so far
+    @Published var full = ""      // the same plus what's still coming, so the box is sized once per sentence
     @Published var level: CGFloat = 0
     @Published var marks: [Mark] = []
     @Published var tasks: [Job] = []
@@ -77,7 +78,20 @@ struct Bloom: Shape {  // circle that sprouts petals: the thinking animation
     }
 }
 
+// The angle is added up frame by frame. Using clock time x speed made it leap whenever the speed changed.
+final class Spin {
+    var angle = 0.0, turn = 0.0, speed = 0.8
+    private var last = 0.0
+    func step(_ now: Double, speed target: Double, turning: Bool) {
+        let dt = min(max(now - last, 0), 0.05); last = now
+        speed += (target - speed) * min(1, dt * 3)  // ease into the new speed
+        angle += speed * dt
+        if turning { turn += 1.0 * dt }
+    }
+}
+
 struct Orb: View {
+    @State private var spin = Spin()
     @ObservedObject var m: Model
     var busy = false  // corner indicator: spin and breathe
     var paused = false
@@ -86,7 +100,7 @@ struct Orb: View {
             let t = tl.date.timeIntervalSinceReferenceDate
             let talking = m.speaking && !busy
             let working = busy || m.phase == .thinking
-            let speed = working ? 3.2 : talking ? 4.5 : 0.8
+            let _ = spin.step(t, speed: working ? 1.8 : talking ? 2.0 : 0.8, turning: working)
             let swirl: CGFloat = working || talking ? 13 : 9
             // talking: two mixed waves so it bounces like a voice instead of a metronome
             let pulse: CGFloat = m.phase == .listening ? 1 + m.level * 0.45
@@ -94,7 +108,7 @@ struct Orb: View {
                 : working ? 1 + 0.16 * sin(t * 5) : 1 + 0.06 * sin(t * 3)
             ZStack {
                 ForEach(0..<3) { i in
-                    let a = t * speed + Double(i) * 2.1
+                    let a = spin.angle + Double(i) * 2.1
                     Circle()
                         .fill([Color(red: 1, green: 0.62, blue: 0.2), Color(red: 1, green: 0.3, blue: 0.45),
                                Color(red: 0.55, green: 0.35, blue: 1)][i])
@@ -107,7 +121,7 @@ struct Orb: View {
             .frame(width: 52, height: 52)
             // working: the orb opens into petals, folds back, and turns
             .clipShape(Bloom(depth: working ? 0.3 + 0.3 * sin(t * 4) : 0))
-            .rotationEffect(.radians(working ? t * 1.8 : 0))
+            .rotationEffect(.radians(spin.turn))
             .scaleEffect(pulse)
             .shadow(color: Color(red: 1, green: 0.45, blue: 0.3).opacity(0.6), radius: 12)
         }
@@ -127,42 +141,61 @@ struct Bar: View {
         default: return m.heard
         }
     }
-    var width: CGFloat { 440 }  // fixed: only the height grows
+    var shown: String { m.full.hasPrefix(m.text) ? m.full : m.text }
+    var width: CGFloat {  // hug the words, in 40pt steps so live speech doesn't make it jitter
+        if m.phase == .typing { return 420 }
+        func w(_ s: String, _ size: CGFloat) -> CGFloat {
+            (s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .medium)]).width
+        }
+        return min(420, max(220, ceil((max(w(status, 13), w(shown, 16)) + 100) / 40) * 40))
+    }
+    var words: AttributedString {  // words not spoken yet hold their place, invisibly
+        var a = AttributedString(shown)
+        a.foregroundColor = ink
+        let from = a.index(a.startIndex, offsetByCharacters: min(m.text.count, shown.count))
+        a[from..<a.endIndex].foregroundColor = .clear
+        return a
+    }
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Orb(m: m, paused: m.phase == .idle)
+                .transaction { $0.animation = nil }
             VStack(alignment: .leading, spacing: 6) {
                 if m.phase == .typing {
                     TextField("Type to June, Return to send", text: $m.draft)
-                        .textFieldStyle(.plain).font(.system(size: 16)).foregroundStyle(.black)
+                        .textFieldStyle(.plain).font(.system(size: 16)).foregroundStyle(ink)
                         .focused($typingFocus)
                         .onSubmit { m.send() }
                         .onExitCommand { m.cancel() }
                         .onAppear { DispatchQueue.main.async { typingFocus = true } }
                 } else {
-                Text(status).font(.system(size: 13, weight: .medium)).foregroundStyle(.black.opacity(0.5))
+                Text(status).font(.system(size: 13, weight: .medium)).foregroundStyle(ink.opacity(0.55))
                     .lineLimit(3).truncationMode(.head)
                 if !m.text.isEmpty {
-                    Text(m.text).font(.system(size: 16)).foregroundStyle(.black)
+                    Text(words).font(.system(size: 16))
                         .fixedSize(horizontal: false, vertical: true)
+                        .contentTransition(.opacity)
+                        .animation(.easeOut(duration: 0.3), value: m.text)
+                        .transition(.opacity)
                 }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(width: width - 94, alignment: .leading)
             .padding(.top, 6)
         }
         .padding(14)
-        .frame(width: width)
+        .frame(width: width, alignment: .leading)
         .background(ZStack {
-            RoundedRectangle(cornerRadius: 26).fill(.white.opacity(0.96))
+            RoundedRectangle(cornerRadius: 26).fill(paper.opacity(scheme == .dark ? 0.82 : 0.96))
             RoundedRectangle(cornerRadius: 26).fill(RadialGradient(
                 colors: [Color(red: 1, green: 0.5, blue: 0.3).opacity(0.18),
                          Color(red: 0.85, green: 0.3, blue: 0.6).opacity(0.08), .clear],
                 center: UnitPoint(x: 0.07, y: 0.3), startRadius: 0, endRadius: 320))
         })
-        .overlay(RoundedRectangle(cornerRadius: 26).stroke(.black.opacity(0.08)))
-        .environment(\.colorScheme, .light)  // dark cursor and placeholder even in dark mode
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(ink.opacity(0.1)))
+        .clipShape(RoundedRectangle(cornerRadius: 26))
         .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+        .animation(width < 420 ? .spring(response: 0.38, dampingFraction: 0.9) : nil, value: width)  // new lines snap
         .compositingGroup()
         .opacity(m.phase == .idle ? 0 : 1)
         .offset(y: m.phase == .idle ? 10 : 0)
@@ -181,12 +214,12 @@ struct Corner: View {  // bottom-left: what's running while the main bar is away
             if m.hovering {  // to the right of the orb: only what June is doing
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(m.tasks) { j in
-                        Text(j.step + "\u{2026}").font(.system(size: 13, weight: .medium)).foregroundStyle(.black)
+                        Text(j.step + "\u{2026}").font(.system(size: 13, weight: .medium)).foregroundStyle(ink)
                             .lineLimit(1)
                     }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 11)
-                .background(RoundedRectangle(cornerRadius: 16).fill(.white.opacity(0.96)))
+                .background(RoundedRectangle(cornerRadius: 16).fill(paper.opacity(0.92)))
             }
         }
         .padding(12)
@@ -958,6 +991,8 @@ final class App: NSObject, NSApplicationDelegate {
             words = (j["text"] as? String ?? "").split(separator: " ")
             wordDur = max(0.3, (j["dur"] as? Double ?? 1) - 0.15)
             wordStart = Date()
+            let next = words.joined(separator: " ")
+            m.full = spoken.isEmpty ? next : spoken + " " + next
             m.phase = .answer
             revealTimer?.invalidate()
             revealTimer = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self] _ in
