@@ -14,6 +14,16 @@
 
 Hi! 👋 June is a little voice assistant that lives in your menu bar. Think ChatGPT Skydive, but powered by Claude and open for you to poke around in. (June is its own project, not affiliated with OpenAI or Anthropic.)
 
+<p align="center">
+  <img src="docs/listening.png" width="343" alt="June listening, showing your words as you speak"><br>
+  <sub>Listening: your words show up as you talk</sub>
+</p>
+
+<p align="center">
+  <img src="docs/answer.png" width="616" alt="June answering a calendar question"><br>
+  <sub>Answering: June reads it out as the text appears (example answer)</sub>
+</p>
+
 ## ✨ What June can do
 
 - 🎙️ **Listen** when you hold the Option key
