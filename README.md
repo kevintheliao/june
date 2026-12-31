@@ -7,7 +7,7 @@
 <p align="center"><b>Hold a key, say what you need, and June answers out loud.</b></p>
 
 <p align="center">
-  <a href="https://github.com/kevintheliao/june/releases/latest"><b>⬇️ Download June for Mac</b></a>
+  <a href="https://github.com/kevintheliao/june/releases/latest"><b>⬇️ Download June for Mac</b></a> · <a href="https://kevintheliao.github.io/june/"><b>🌐 Website</b></a>
 </p>
 
 ---
