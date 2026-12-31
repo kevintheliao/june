@@ -104,7 +104,7 @@ footer{border-top:1px solid #e8e8e8;padding:32px 0 48px;font-size:14px;color:#88
 .keys kbd+kbd{animation-delay:.2s;min-width:140px;text-align:center}
 @keyframes tap{0%,30%,100%{transform:none;border-bottom-width:5px}15%{transform:translateY(4px);border-bottom-width:1px}}
 @media(max-width:700px){.row{grid-template-columns:1fr;gap:24px}.row:nth-child(even) .pic{order:0}.pic{height:250px}}
-.pic{height:350px;align-items:flex-start;padding-top:24px}
+.pic{height:400px;align-items:flex-start;padding-top:24px}
 .pic .keys{margin-top:70px}
 .mini{position:absolute;left:14px;bottom:14px;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #eee;border-radius:18px;padding:9px 15px 9px 10px;box-shadow:0 12px 30px -10px rgba(30,15,45,.35);max-width:calc(100% - 28px);min-height:48px;opacity:0;transform:translateY(16px) scale(.94);transform-origin:bottom left;transition:opacity .35s,transform .45s cubic-bezier(.2,1.4,.4,1)}
 .mini.show{opacity:1;transform:none}
@@ -112,7 +112,10 @@ footer{border-top:1px solid #e8e8e8;padding:32px 0 48px;font-size:14px;color:#88
 .mini .orb i{width:19px;height:19px;left:4.5px;top:4.5px;filter:blur(4px);animation-name:swirl2}
 .mini .orb b{width:6px;height:6px;left:11px;top:11px;filter:blur(2px)}
 @keyframes swirl2{from{transform:rotate(0) translateX(6px)}to{transform:rotate(360deg) translateX(6px)}}
-.mini span{font-size:13px;font-weight:500}
+.mini{align-items:flex-start;border-radius:22px;padding:12px 18px 12px 12px;right:14px;width:fit-content;background:radial-gradient(200px at 7% 30%,rgba(255,128,77,.18),rgba(217,77,153,.08),transparent) #fff}
+.mini .orb{width:32px;height:32px}.mini .orb i{width:21px;height:21px;left:5.5px;top:5.5px}.mini .orb b{left:13px;top:13px}
+.mini span{display:block;font-size:12.5px;font-weight:500;color:#8a8a8a;min-height:17px}
+.mini em{display:block;font-style:normal;font-size:14.5px;color:#111;line-height:1.35}
 .ev{position:relative;transition:opacity .5s,transform .5s}
 .ev::after{content:"✓";position:absolute;right:12px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;background:#2fbf71;color:#fff;font-size:13px;line-height:22px;text-align:center;transform:scale(0);transition:transform .35s cubic-bezier(.2,1.8,.4,1)}
 .js .ev,.js .on .ev{opacity:.35;transform:none;transition-delay:0s}
@@ -123,7 +126,7 @@ footer{border-top:1px solid #e8e8e8;padding:32px 0 48px;font-size:14px;color:#88
 .js .tag{transform:scale(0);transition:transform .4s 1.3s cubic-bezier(.2,1.8,.4,1)}.js .go .tag{transform:scale(1)}
 .js .cursor{animation:none;left:80%;top:80%;transition:left 1.2s,top 1.2s}.js .go .cursor{left:52%;top:48%}
 .js .keys kbd{animation:none}.js .go .keys kbd{animation:tap 1.2s ease-in-out 3}.js .go .keys kbd+kbd{animation-delay:.2s}
-@media(max-width:700px){.pic{height:330px}}
+@media(max-width:700px){.pic{height:390px}}
 </style>
 </head>
 <body>
@@ -217,16 +220,20 @@ look(mq.matches); mq.onchange = e => look(e.matches)
 document.querySelectorAll('.looks button').forEach(b => b.onclick = () => look(b.dataset.look == 'dark'))
 // each picture: June's box pops up, the question types itself, then the picture does it
 const asks = ["What do I have tomorrow?", "Where's the export button?", "Is this hoodie on sale?", "Open my settings"]
+const replies = ["Dentist at ten, your essay at three, and dinner with Sam at seven.", "Top right. I circled it for you.", "Yes, it's on sale for $29.90.", "Here you go. Pick any keys you like."]
 document.querySelectorAll('.pic').forEach((pic, n) => {
-  pic.insertAdjacentHTML('beforeend', '<div class="mini"><div class="orb"><div class="in"><i></i><i></i><i></i><b></b></div></div><span></span></div>')
-  const box = pic.querySelector('.mini'), line = box.querySelector('span')
+  pic.insertAdjacentHTML('beforeend', '<div class="mini"><div class="orb"><div class="in"><i></i><i></i><i></i><b></b></div></div><div><span></span><em></em></div></div>')
+  const box = pic.querySelector('.mini'), line = box.querySelector('span'), answer = box.querySelector('em')
   let turn = 0
   const loop = async me => {
     while (me == turn) {
-      pic.classList.remove('go'); line.textContent = ''; box.classList.add('show'); await wait(500)
+      pic.classList.remove('go'); line.textContent = ''; answer.textContent = ''; box.classList.add('show'); await wait(500)
       for (let c = 1; c <= asks[n].length && me == turn; c++) { line.textContent = asks[n].slice(0, c); await wait(40) }
       await wait(350); if (me != turn) return
-      pic.classList.add('go'); await wait(4200); if (me != turn) return
+      pic.classList.add('go')
+      const words = replies[n].split(' ')
+      for (let w = 1; w <= words.length && me == turn; w++) { answer.textContent = words.slice(0, w).join(' '); await wait(150) }
+      await wait(3600); if (me != turn) return
       box.classList.remove('show'); await wait(600)
     }
   }
