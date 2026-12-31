@@ -80,6 +80,30 @@ footer{border-top:1px solid #e8e8e8;padding:32px 0 48px;font-size:14px;color:#88
 .js .reveal.on{opacity:1;transform:none}
 @media(max-width:700px){.row{grid-template-columns:1fr;gap:8px}section{padding:72px 0}nav div a:not(:last-child){display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.row{grid-template-columns:1fr 1.15fr;align-items:center;gap:56px;padding:56px 0}
+.row:nth-child(even) .pic{order:-1}
+.row h3{margin-bottom:10px}
+.pic{height:290px;border-radius:24px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1.35}
+.warm{background:#fff3ec}.cool{background:#f1eefe}.rose{background:#fdeef2}.sand{background:#f4f4f2}
+.card{background:#fff;border-radius:14px;box-shadow:0 18px 40px -18px rgba(30,15,45,.3);width:82%;max-width:380px;overflow:hidden}
+.bar{display:flex;gap:6px;padding:11px 13px;border-bottom:1px solid #eee}.bar s{width:9px;height:9px;border-radius:50%;background:#ddd}
+.day{padding:18px}.day b{display:block;font-size:17px;margin-bottom:12px}
+.ev{border-left:4px solid;border-radius:6px;padding:9px 12px;margin-top:9px;background:#fafafa}.ev small{display:block;color:#888}
+.js .ev{opacity:0;transform:translateX(-18px);transition:opacity .5s,transform .5s}.js .on .ev{opacity:1;transform:none}
+.on .ev:nth-of-type(2){transition-delay:.25s}.on .ev:nth-of-type(3){transition-delay:.5s}
+.editor{display:grid;grid-template-columns:54px 1fr;height:170px;position:relative}
+.editor .side{background:#f6f6f6;border-right:1px solid #eee}.editor .art{margin:28px;border-radius:10px;background:linear-gradient(135deg,#ffd3a8,#d9c8ff)}
+.export{position:absolute;right:14px;top:12px;background:#111;color:#fff;border-radius:7px;padding:5px 12px;font-size:12px}
+.ring{position:absolute;right:6px;top:3px;width:88px;height:44px;border:3px solid #ff7a4d;border-radius:50%;box-shadow:0 0 14px rgba(255,122,77,.6);animation:ring 1.6s ease-in-out infinite}
+@keyframes ring{50%{transform:scale(1.14)}}
+.shop{display:flex;gap:18px;padding:18px;align-items:center}.shop svg{width:108px;flex:none;background:#f6f6f6;border-radius:10px;padding:10px}
+.price{font-size:26px;font-weight:700;margin:6px 0}.tag{display:inline-block;background:#ffe3e9;color:#c8264c;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:600}
+.cursor{position:absolute;width:22px;animation:roam 4s ease-in-out infinite}
+@keyframes roam{0%,100%{left:74%;top:78%}45%,60%{left:52%;top:56%}}
+.keys{display:flex;gap:12px}.keys kbd{font:600 16px -apple-system,sans-serif;background:#fff;border:1px solid #ddd;border-bottom-width:5px;border-radius:12px;padding:20px 22px;animation:tap 2.4s ease-in-out infinite}
+.keys kbd+kbd{animation-delay:.2s;min-width:140px;text-align:center}
+@keyframes tap{0%,30%,100%{transform:none;border-bottom-width:5px}15%{transform:translateY(4px);border-bottom-width:1px}}
+@media(max-width:700px){.row{grid-template-columns:1fr;gap:24px}.row:nth-child(even) .pic{order:0}.pic{height:250px}}
 </style>
 </head>
 <body>
@@ -111,10 +135,10 @@ footer{border-top:1px solid #e8e8e8;padding:32px 0 48px;font-size:14px;color:#88
   <section id="does">
     <h2 class="reveal">Stuff you'd normally<br>stop to do yourself.</h2>
     <div class="rows">
-      <div class="row reveal"><h3>Your day</h3><p>Ask what's on your calendar or what's due this week.<em>“What do I have tomorrow?”</em></p></div>
-      <div class="row reveal"><h3>Your screen</h3><p>It can look at what you're looking at, and circle the thing you're hunting for.<em>“Where's the export button?”</em></p></div>
-      <div class="row reveal"><h3>Your browser</h3><p>With Claude in Chrome, it can go look things up and click through pages.<em>“Is this hoodie on sale?”</em></p></div>
-      <div class="row reveal"><h3>Your keys</h3><p>Left Option to talk, Option and Space to type. Don't like those? Record your own.</p></div>
+      <div class="row reveal"><div><h3>Your day</h3><p>Ask what's on your calendar or what's due this week.<em>“What do I have tomorrow?”</em></p></div><div class="pic warm" aria-hidden="true"><div class="card"><div class="day"><b>Thursday</b><div class="ev" style="border-color:#ff9e33">Dentist<small>10:00 AM</small></div><div class="ev" style="border-color:#ff4d73">Essay draft due<small>3:00 PM</small></div><div class="ev" style="border-color:#8c59ff">Dinner with Sam<small>7:00 PM</small></div></div></div></div></div>
+      <div class="row reveal"><div><h3>Your screen</h3><p>It can look at what you're looking at, and circle the thing you're hunting for.<em>“Where's the export button?”</em></p></div><div class="pic cool" aria-hidden="true"><div class="card"><div class="bar"><s></s><s></s><s></s></div><div class="editor"><div class="side"></div><div class="art"></div><span class="export">Export</span><span class="ring"></span></div></div></div></div>
+      <div class="row reveal"><div><h3>Your browser</h3><p>With Claude in Chrome, it can go look things up and click through pages.<em>“Is this hoodie on sale?”</em></p></div><div class="pic rose" aria-hidden="true"><div class="card"><div class="bar"><s></s><s></s><s></s></div><div class="shop"><svg viewBox="0 0 64 64" fill="#8c59ff"><path d="M22 10c2-5 18-5 20 0l12 7 6 26-8 3-4-14v24H16V32l-4 14-8-3 6-26z"/><path d="M24 12c0 12 16 12 16 0-4 5-12 5-16 0z" fill="#fff" opacity=".55"/></svg><div>Zip hoodie<div class="price">$29.90</div><span class="tag">On sale</span></div></div></div><svg class="cursor" viewBox="0 0 24 24"><path d="M4 2l16 12h-9l-5 8z" fill="#111" stroke="#fff" stroke-width="1.5"/></svg></div></div>
+      <div class="row reveal"><div><h3>Your keys</h3><p>Left Option to talk, Option and Space to type. Don't like those? Record your own.</p></div><div class="pic sand" aria-hidden="true"><div class="keys"><kbd>⌥</kbd><kbd>space</kbd></div></div></div>
     </div>
   </section>
 
